@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heure de départ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='25' y='2' width='14' height='7' rx='2.5' fill='%23e5484d'/%3E%3Crect x='29' y='8' width='6' height='7' fill='%23e5484d'/%3E%3Cline x1='49' y1='14' x2='54' y2='19' stroke='%23e5484d' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='38' r='22' fill='white' stroke='%23e5484d' stroke-width='6'/%3E%3Cline x1='32' y1='38' x2='32' y2='25' stroke='%23e5484d' stroke-width='5' stroke-linecap='round'/%3E%3Cline x1='32' y1='38' x2='41' y2='44' stroke='%23e5484d' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f6f8fa; --card:#ffffff; --ink:#14181c; --muted:#6b7480;
+    --accent:#e5484d; --line:#e4e8ec; --field:#f1f4f7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1216; --card:#181d22; --ink:#f2f4f6; --muted:#8a94a0;
+      --accent:#ff6b70; --line:#2a3036; --field:#20262c;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; display:grid; place-items:center;
+    background:var(--bg); color:var(--ink);
+    font:16px/1.5 -apple-system, system-ui, sans-serif;
+  }
+  .card{
+    width:min(420px, 92vw); background:var(--card);
+    border:1px solid var(--line); border-radius:20px;
+    padding:32px 32px 24px; box-shadow:0 8px 32px rgba(0,0,0,.08);
+  }
+  h1{margin:0 0 24px; font-size:20px; font-weight:700; letter-spacing:-.01em}
+  h1 span{color:var(--accent)}
+  label{display:block; margin-bottom:16px; font-size:13px; font-weight:600; color:var(--muted)}
+  .row{display:flex; gap:8px; margin-top:6px}
+  input{
+    width:100%; padding:10px 12px; font:inherit; font-size:17px;
+    color:var(--ink); background:var(--field);
+    border:1px solid var(--line); border-radius:10px;
+    font-variant-numeric:tabular-nums;
+  }
+  input:focus{outline:2px solid var(--accent); outline-offset:1px; border-color:transparent}
+  small{display:block; margin-top:4px; font-weight:400; color:var(--muted)}
+  button{
+    padding:10px 14px; font:inherit; font-size:14px; font-weight:600;
+    border:1px solid var(--line); border-radius:10px;
+    background:var(--field); color:var(--ink); cursor:pointer; white-space:nowrap;
+  }
+  button:hover{border-color:var(--muted)}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .result{
+    margin:24px 0 8px; padding:20px; text-align:center;
+    background:var(--field); border-radius:14px;
+  }
+  .result .label{font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--muted)}
+  .result .time{
+    font-size:56px; font-weight:700; letter-spacing:-.02em; line-height:1.15;
+    font-variant-numeric:tabular-nums; color:var(--accent);
+  }
+  .result .remaining{font-size:14px; color:var(--muted); min-height:21px}
+  .bar{height:4px; background:var(--line); border-radius:2px; margin:14px 8px 2px; overflow:hidden}
+  .bar i{display:block; height:100%; background:var(--accent); border-radius:2px; transform:scaleX(0); transform-origin:left; transition:transform .4s}
+  .foot{display:flex; justify-content:flex-end; margin-top:12px}
+  .foot button{background:none; border:none; color:var(--muted); font-size:13px; padding:6px}
+  .foot button:hover{color:var(--accent)}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>À quelle heure je pars<span> ?</span></h1>
+
+  <label>Arrivée
+    <div class="row">
+      <input type="time" id="arrival">
+      <button type="button" id="now">Maintenant</button>
+    </div>
+  </label>
+
+  <div class="grid2">
+    <label>Temps de travail
+      <div class="row"><input id="hours" inputmode="decimal" placeholder="5,36"></div>
+      <small id="workHint">en heures décimales ou h:mm</small>
+    </label>
+    <label>Pause
+      <div class="row"><input type="number" id="brk" min="0" step="5" value="0"></div>
+      <small>en minutes</small>
+    </label>
+  </div>
+
+  <section class="result">
+    <div class="label">Départ à</div>
+    <div class="time" id="departure">–</div>
+    <div class="remaining" id="remaining"></div>
+    <div class="bar"><i id="bar"></i></div>
+  </section>
+
+  <div class="foot"><button id="reset">Réinitialiser</button></div>
+</main>
+
+<script>
+const KEY = 'heure-depart-v2';
+const DEFAULTS = { arrival:'', hours:'5,36', brk:'0' };
+const $ = id => document.getElementById(id);
+
+function load(){
+  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
+  catch { return { ...DEFAULTS }; }
+}
+function save(){
+  localStorage.setItem(KEY, JSON.stringify({
+    arrival: $('arrival').value, hours: $('hours').value, brk: $('brk').value
+  }));
+}
+
+// "5,6" / "5.6" -> 336 min ; "5:36" -> 336 min
+function parseWorkMinutes(s){
+  s = (s || '').trim();
+  if (!s) return null;
+  if (s.includes(':')){
+    const [h, m] = s.split(':');
+    const hh = parseInt(h, 10), mm = parseInt(m, 10);
+    if (isNaN(hh) || isNaN(mm)) return null;
+    return hh * 60 + mm;
+  }
+  const v = parseFloat(s.replace(',', '.'));
+  return isNaN(v) ? null : Math.round(v * 60);
+}
+
+const pad = n => String(n).padStart(2, '0');
+const fmtDur = m => m >= 60 ? `${Math.floor(m/60)} h ${pad(m%60)}` : `${m} min`;
+
+function compute(){
+  const arr = $('arrival').value;
+  const work = parseWorkMinutes($('hours').value);
+  const brk = parseInt($('brk').value, 10) || 0;
+
+  $('workHint').textContent = work !== null ? `= ${fmtDur(work)} de travail` : 'en heures décimales ou h:mm';
+
+  if (!arr || work === null){
+    $('departure').textContent = '–';
+    $('remaining').textContent = '';
+    $('bar').style.transform = 'scaleX(0)';
+    return;
+  }
+  const [ah, am] = arr.split(':').map(Number);
+  const arrMin = ah * 60 + am;
+  const depTotal = arrMin + work + brk;
+  const depMin = depTotal % 1440;
+  $('departure').textContent = `${pad(Math.floor(depMin/60))}:${pad(depMin%60)}` + (depTotal >= 1440 ? ' (+1 j)' : '');
+
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  if (nowMin >= arrMin && depTotal < 1440){
+    const left = depMin - nowMin;
+    if (left > 0){
+      $('remaining').textContent = `encore ${fmtDur(left)}`;
+      $('bar').style.transform = `scaleX(${Math.min(1, (nowMin - arrMin) / (depMin - arrMin))})`;
+    } else {
+      $('remaining').textContent = 'Tu peux partir 🎉';
+      $('bar').style.transform = 'scaleX(1)';
+    }
+  } else {
+    $('remaining').textContent = '';
+    $('bar').style.transform = 'scaleX(0)';
+  }
+}
+
+function apply(state){
+  $('arrival').value = state.arrival;
+  $('hours').value = state.hours;
+  $('brk').value = state.brk;
+  compute();
+}
+
+['arrival', 'hours', 'brk'].forEach(id =>
+  $(id).addEventListener('input', () => { save(); compute(); })
+);
+
+$('now').addEventListener('click', () => {
+  const d = new Date();
+  $('arrival').value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  save(); compute();
+});
+
+$('reset').addEventListener('click', () => {
+  // garde le temps de travail, remet à zéro arrivée + pause
+  apply({ ...DEFAULTS, hours: $('hours').value || DEFAULTS.hours });
+  save();
+});
+
+apply(load());
+setInterval(compute, 30000); // rafraîchit « encore X » toutes les 30 s
+</script>
+</body>
+</html>

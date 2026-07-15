@@ -1,0 +1,20 @@
+# Dépendances
+node_modules/
+**/node_modules/
+vendor/
+
+# Build / artefacts
+*.zip
+dist/
+
+# Env & secrets (jamais commiter)
+.env
+.env.*
+!.env.example
+
+# OS / éditeur
+.DS_Store
+*.log
+
+# Wrapper macOS jetable (régénérable)
+Heure de départ.app/
