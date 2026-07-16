@@ -29,8 +29,9 @@
   }
   h1{margin:0 0 24px; font-size:20px; font-weight:700; letter-spacing:-.01em}
   h1 span{color:var(--accent)}
-  label{display:block; margin-bottom:16px; font-size:13px; font-weight:600; color:var(--muted)}
-  .row{display:flex; gap:8px; margin-top:6px}
+  .field{margin-bottom:16px}
+  .fhead{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:600; color:var(--muted)}
+  .row{display:flex; gap:8px; margin-top:6px; align-items:center}
   input{
     width:100%; padding:10px 12px; font:inherit; font-size:17px;
     color:var(--ink); background:var(--field);
@@ -38,16 +39,30 @@
     font-variant-numeric:tabular-nums;
   }
   input:focus{outline:2px solid var(--accent); outline-offset:1px; border-color:transparent}
-  small{display:block; margin-top:4px; font-weight:400; color:var(--muted)}
+  input[readonly]{opacity:.55}
+  small{display:block; margin-top:4px; font-weight:400; color:var(--muted); min-height:19px}
   button{
     padding:10px 14px; font:inherit; font-size:14px; font-weight:600;
     border:1px solid var(--line); border-radius:10px;
     background:var(--field); color:var(--ink); cursor:pointer; white-space:nowrap;
   }
   button:hover{border-color:var(--muted)}
-  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  /* segmented switch */
+  .seg{display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden}
+  .seg button{padding:4px 10px; font-size:12px; font-weight:600; border:none; border-radius:0; background:var(--field); color:var(--muted)}
+  .seg button[aria-pressed="true"]{background:var(--accent); color:#fff}
+  .seg button:hover{border-color:transparent}
+  /* pause */
+  .pauseflex{display:flex; gap:8px; align-items:center}
+  .pauseflex .brkbox{flex:0 0 96px}
+  .unit{font-size:13px; color:var(--muted)}
+  .range{margin-top:8px}
+  .range .arrow{color:var(--muted); flex:0 0 auto}
+  .range input[type="time"]{font-size:15px; padding:8px 10px}
+  .mini{flex:0 0 auto; padding:8px 11px; font-size:15px; line-height:1; color:var(--muted)}
+  /* result */
   .result{
-    margin:24px 0 8px; padding:20px; text-align:center;
+    margin:20px 0 8px; padding:20px; text-align:center;
     background:var(--field); border-radius:14px;
   }
   .result .label{font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--muted)}
@@ -67,22 +82,39 @@
 <main class="card">
   <h1>À quelle heure je pars<span> ?</span></h1>
 
-  <label>Arrivée
+  <div class="field">
+    <div class="fhead"><span>Arrivée</span></div>
     <div class="row">
       <input type="time" id="arrival">
       <button type="button" id="now">Maintenant</button>
     </div>
-  </label>
+  </div>
 
-  <div class="grid2">
-    <label>Temps de travail
-      <div class="row"><input id="hours" inputmode="decimal" placeholder="5,36"></div>
-      <small id="workHint">en heures décimales ou h:mm</small>
-    </label>
-    <label>Pause
-      <div class="row"><input type="number" id="brk" min="0" step="5" value="0"></div>
-      <small>en minutes</small>
-    </label>
+  <div class="field">
+    <div class="fhead">
+      <span>Temps de travail</span>
+      <div class="seg" role="group" aria-label="Format du temps de travail">
+        <button type="button" id="mHmm" data-mode="hmm">h:mm</button>
+        <button type="button" id="mDec" data-mode="dec">décimal</button>
+      </div>
+    </div>
+    <div class="row"><input id="hours" inputmode="decimal"></div>
+    <small id="workHint"></small>
+  </div>
+
+  <div class="field">
+    <div class="fhead"><span>Pause</span></div>
+    <div class="row pauseflex">
+      <input class="brkbox" type="number" id="brk" min="0" step="5" value="0">
+      <span class="unit">minutes</span>
+    </div>
+    <div class="row range">
+      <input type="time" id="pFrom" aria-label="Pause de">
+      <span class="arrow">→</span>
+      <input type="time" id="pTo" aria-label="Pause à">
+      <button type="button" class="mini" id="pClear" title="Effacer la plage">×</button>
+    </div>
+    <small id="pauseHint"></small>
   </div>
 
   <section class="result">
@@ -96,9 +128,10 @@
 </main>
 
 <script>
-const KEY = 'heure-depart-v2';
-const DEFAULTS = { arrival:'', hours:'5,36', brk:'0' };
+const KEY = 'heure-depart-v3';
+const DEFAULTS = { arrival:'', mode:'hmm', hours:'5:36', brk:'0', pFrom:'', pTo:'' };
 const $ = id => document.getElementById(id);
+let mode = DEFAULTS.mode;
 
 function load(){
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
@@ -106,33 +139,81 @@ function load(){
 }
 function save(){
   localStorage.setItem(KEY, JSON.stringify({
-    arrival: $('arrival').value, hours: $('hours').value, brk: $('brk').value
+    arrival: $('arrival').value, mode,
+    hours: $('hours').value, brk: $('brk').value,
+    pFrom: $('pFrom').value, pTo: $('pTo').value
   }));
-}
-
-// "5,6" / "5.6" -> 336 min ; "5:36" -> 336 min
-function parseWorkMinutes(s){
-  s = (s || '').trim();
-  if (!s) return null;
-  if (s.includes(':')){
-    const [h, m] = s.split(':');
-    const hh = parseInt(h, 10), mm = parseInt(m, 10);
-    if (isNaN(hh) || isNaN(mm)) return null;
-    return hh * 60 + mm;
-  }
-  const v = parseFloat(s.replace(',', '.'));
-  return isNaN(v) ? null : Math.round(v * 60);
 }
 
 const pad = n => String(n).padStart(2, '0');
 const fmtDur = m => m >= 60 ? `${Math.floor(m/60)} h ${pad(m%60)}` : `${m} min`;
 
+// h:mm  → "5:36"/"5,36"/"5.36"/"5" (h[:.,]mm) = heures et minutes
+// décimal → "5,6"/"5.6" = heures décimales
+function parseWorkMinutes(s, m){
+  s = (s || '').trim();
+  if (!s) return null;
+  if (m === 'hmm'){
+    const p = s.split(/[:,.]/);
+    const h = parseInt(p[0], 10);
+    const mm = p.length > 1 ? parseInt(p[1], 10) : 0;
+    if (isNaN(h) || isNaN(mm)) return null;
+    return h * 60 + mm;
+  }
+  const v = parseFloat(s.replace(',', '.'));
+  return isNaN(v) ? null : Math.round(v * 60);
+}
+function formatForMode(min, m){
+  if (m === 'hmm') return `${Math.floor(min/60)}:${pad(min%60)}`;
+  return String(Math.round(min / 60 * 100) / 100).replace('.', ',');
+}
+
+// durée de la plage de pause (de → à), en minutes ; null si incomplète
+function rangeMinutes(){
+  const f = $('pFrom').value, t = $('pTo').value;
+  if (!f || !t) return null;
+  const [fh, fm] = f.split(':').map(Number);
+  const [th, tm] = t.split(':').map(Number);
+  let d = (th * 60 + tm) - (fh * 60 + fm);
+  if (d < 0) d += 1440;
+  return d;
+}
+
+function reflectMode(){
+  $('mHmm').setAttribute('aria-pressed', mode === 'hmm');
+  $('mDec').setAttribute('aria-pressed', mode === 'dec');
+  $('hours').placeholder = mode === 'hmm' ? '5:36' : '5,6';
+}
+
+function setMode(newMode){
+  if (newMode === mode) return;
+  const min = parseWorkMinutes($('hours').value, mode);
+  if (min !== null) $('hours').value = formatForMode(min, newMode); // convertit, garde la durée
+  mode = newMode;
+  reflectMode();
+  save(); compute();
+}
+
 function compute(){
+  // la plage de pause pilote la box minutes quand elle est complète
+  const range = rangeMinutes();
+  if (range !== null){
+    $('brk').value = range;
+    $('brk').readOnly = true;
+    $('pauseHint').textContent = `plage = ${fmtDur(range)} de pause`;
+  } else {
+    $('brk').readOnly = false;
+    $('pauseHint').textContent = ($('pFrom').value || $('pTo').value)
+      ? 'renseigne les deux heures de la plage' : '';
+  }
+
   const arr = $('arrival').value;
-  const work = parseWorkMinutes($('hours').value);
+  const work = parseWorkMinutes($('hours').value, mode);
   const brk = parseInt($('brk').value, 10) || 0;
 
-  $('workHint').textContent = work !== null ? `= ${fmtDur(work)} de travail` : 'en heures décimales ou h:mm';
+  $('workHint').textContent = work !== null
+    ? `= ${fmtDur(work)} de travail`
+    : (mode === 'hmm' ? 'format h:mm (heures et minutes)' : 'heures décimales');
 
   if (!arr || work === null){
     $('departure').textContent = '–';
@@ -164,15 +245,21 @@ function compute(){
 }
 
 function apply(state){
+  mode = state.mode || 'hmm';
+  reflectMode();
   $('arrival').value = state.arrival;
   $('hours').value = state.hours;
   $('brk').value = state.brk;
+  $('pFrom').value = state.pFrom || '';
+  $('pTo').value = state.pTo || '';
   compute();
 }
 
-['arrival', 'hours', 'brk'].forEach(id =>
+['arrival', 'hours', 'brk', 'pFrom', 'pTo'].forEach(id =>
   $(id).addEventListener('input', () => { save(); compute(); })
 );
+$('mHmm').addEventListener('click', () => setMode('hmm'));
+$('mDec').addEventListener('click', () => setMode('dec'));
 
 $('now').addEventListener('click', () => {
   const d = new Date();
@@ -180,9 +267,15 @@ $('now').addEventListener('click', () => {
   save(); compute();
 });
 
+$('pClear').addEventListener('click', () => {
+  $('pFrom').value = ''; $('pTo').value = '';
+  $('brk').value = '0';
+  save(); compute();
+});
+
 $('reset').addEventListener('click', () => {
-  // garde le temps de travail, remet à zéro arrivée + pause
-  apply({ ...DEFAULTS, hours: $('hours').value || DEFAULTS.hours });
+  // garde le mode + le temps de travail, remet à zéro arrivée + pause
+  apply({ ...DEFAULTS, mode, hours: $('hours').value || DEFAULTS.hours });
   save();
 });
 

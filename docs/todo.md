@@ -1,7 +1,7 @@
 # Todo — heure-depart
 
 > Backlog courant. Priorisé.
-> **Dernière sync : 2026-07-15**
+> **Dernière sync : 2026-07-16**
 
 ## Prochaines étapes (prioritaires)
 - (rien — projet livré)
@@ -15,6 +15,7 @@
 - Bouton « copier l'heure de départ »
 
 ## Fait récemment
+- [x] Switch h:mm ⇄ décimal + plage de pause « de → à » (v1.3)
 - [x] Réinitialiser garde le temps de travail (v1.2)
 - [x] Favicon chronomètre (v1.1)
 - [x] Aperçu conversion décimal → h:mm en direct

@@ -5,7 +5,7 @@
 > ailleurs (ni vault, ni API, ni Slack) : idée, infra, status, todo, definition of done.
 >
 > **STATUS : live/production**
-> **Dernière mise à jour : 2026-07-15** (par « update le projet »)
+> **Dernière mise à jour : 2026-07-16** (par « update le projet »)
 
 ---
 
@@ -22,7 +22,7 @@ Fichier HTML statique unique, aucune dépendance, aucun build, aucun serveur. To
 → Accès/creds : **aucun** (pas de secret pour ce projet).
 
 ## 4. Où en est le projet (status)
-Livré et utilisé. v1.2 : calcul de l'heure de départ, pause en minutes, mémoire des saisies, favicon chronomètre, bouton Réinitialiser qui garde le temps de travail. Marcel l'a bookmarqué dans tous ses navigateurs — pas de distribution supplémentaire nécessaire.
+Livré et utilisé. v1.3 : calcul de l'heure de départ, switch h:mm ⇄ décimal pour le temps de travail, pause en minutes **ou** en plage « de → à », mémoire des saisies, favicon chronomètre, Réinitialiser qui garde le temps de travail. Marcel l'a bookmarqué dans tous ses navigateurs — pas de distribution supplémentaire nécessaire.
 → Détail : [`docs/status.md`](docs/status.md)
 
 ## 5. Ce qui reste à faire (todo)
