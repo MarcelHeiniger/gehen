@@ -139,13 +139,43 @@
 </main>
 
 <script>
-// v1.5 — i18n DE/FR/EN (détection navigateur + switch, défaut DE) ; clé localStorage → gehen-v1
-const KEY = 'gehen-v1';
-const DEFAULTS = { arrival:'', mode:'hmm', hours:'5:36', brk:'0', pFrom:'', pTo:'', lang:null };
-const $ = id => document.getElementById(id);
-let mode = DEFAULTS.mode;
-let lang = 'de';
+// v1.5 — i18n DE/FR/EN (browser detection + switch, default DE); localStorage key → gehen-v1
+//
+// ─────────────────────────────────────────────────────────────────────────────
+// HOW IT WORKS (overview to get started)
+// ─────────────────────────────────────────────────────────────────────────────
+// The app answers one question: "if I arrive at time X and owe Y hours of work,
+// when can I leave?"
+//
+// The flow is always the same:
+//   1. The user types in a field (arrival, working time, break).
+//   2. We save the state in the browser        → save()
+//   3. We recompute the leave time and show it  → compute()
+//
+// Three independent building blocks:
+//   • CALCULATION  : convert everything to MINUTES (easy to add up), compute,
+//                    then reformat back to "HH:MM" for display.
+//   • i18n         : the I18N dictionary holds every UI string in 3 languages;
+//                    applyI18n() injects them into the page for the active lang.
+//   • PERSISTENCE  : load()/save() read/write localStorage (the browser's own
+//                    memory). No server, no database.
+// ─────────────────────────────────────────────────────────────────────────────
 
+// Name of the localStorage "slot" where we keep the user's state.
+// (changing this name = every user starts fresh)
+const KEY = 'gehen-v1';
+// Starting values when nothing is saved yet (lang:null = detect it later).
+const DEFAULTS = { arrival:'', mode:'hmm', hours:'5:36', brk:'0', pFrom:'', pTo:'', lang:null };
+// Small shortcut: $('arrival') === document.getElementById('arrival').
+const $ = id => document.getElementById(id);
+// Two globals describing the "configuration" state:
+let mode = DEFAULTS.mode;   // 'hmm' (hours:minutes) or 'dec' (decimal hours)
+let lang = 'de';            // active language: 'de' | 'fr' | 'en' (recomputed on startup)
+
+// Translation dictionary: one entry per language.
+// Most values are plain strings. A few are small functions (e.g. workOfWork)
+// because the text wraps a dynamic value, e.g. workOfWork('5 h 36') -> "= 5 h 36 of work".
+// `decSep` is the decimal separator used for that language (',' in DE/FR, '.' in EN).
 const I18N = {
   de:{
     title:'Abfahrtszeit',
@@ -202,12 +232,17 @@ const I18N = {
     nextDay:' (+1 d)'
   }
 };
+// Shorthand for "the strings of the currently active language".
 const T = () => I18N[lang];
 
+// Read the saved state from localStorage. Missing/unknown keys fall back to
+// DEFAULTS (the spread order matters: saved values overwrite the defaults).
+// The try/catch protects against corrupted JSON.
 function load(){
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
   catch { return { ...DEFAULTS }; }
 }
+// Write the current state back to localStorage. Called after every change.
 function save(){
   localStorage.setItem(KEY, JSON.stringify({
     arrival: $('arrival').value, mode,
@@ -216,18 +251,24 @@ function save(){
   }));
 }
 
-// saved choice > browser language (de/fr/en) > default DE
+// Pick the startup language: saved choice > browser language (if de/fr/en) > default DE.
 function detectLang(state){
   if (state.lang && I18N[state.lang]) return state.lang;
   const nav = (navigator.language || '').slice(0, 2).toLowerCase();
   return I18N[nav] ? nav : 'de';
 }
 
+// Zero-pad to 2 digits: pad(5) -> "05". Used to build "HH:MM".
 const pad = n => String(n).padStart(2, '0');
+// Format a minute count as a human duration, e.g. 96 -> "1 h 36", 45 -> "45 min".
+// Units come from the active language (Std/Min, h/min, ...).
 const fmtDur = m => { const t = T(); return m >= 60 ? `${Math.floor(m/60)} ${t.hUnit} ${pad(m%60)}` : `${m} ${t.minUnit}`; };
 
-// h:mm  → "5:36"/"5,36"/"5.36"/"5" (h[:.,]mm) = heures et minutes
-// décimal → "5,6"/"5.6" = heures décimales
+// Parse the "working time" field into a total number of MINUTES (or null if invalid).
+// The meaning depends on the active mode `m`:
+//   'hmm' (hours:minutes) → "5:36" / "5,36" / "5.36" / "5" all mean 5 h 36 min.
+//                           We split on any of : , . and read [hours, minutes].
+//   'dec' (decimal hours) → "5,6" / "5.6" means 5.6 hours → 336 min.
 function parseWorkMinutes(s, m){
   s = (s || '').trim();
   if (!s) return null;
@@ -241,12 +282,16 @@ function parseWorkMinutes(s, m){
   const v = parseFloat(s.replace(',', '.'));
   return isNaN(v) ? null : Math.round(v * 60);
 }
+// Reverse of parseWorkMinutes: turn a minute count back into text for the field,
+// in the given mode. 'hmm' -> "5:36", 'dec' -> "5,6" (separator is language-aware).
 function formatForMode(min, m){
   if (m === 'hmm') return `${Math.floor(min/60)}:${pad(min%60)}`;
   return String(Math.round(min / 60 * 100) / 100).replace('.', T().decSep);
 }
 
-// durée de la plage de pause (de → à), en minutes ; null si incomplète
+// Duration of the break RANGE ("from" → "to") in minutes; null if either end is empty.
+// If "to" is earlier than "from" we assume it crosses midnight, so we add a full day
+// (1440 = minutes in 24 h) to keep the result positive.
 function rangeMinutes(){
   const f = $('pFrom').value, t = $('pTo').value;
   if (!f || !t) return null;
@@ -257,16 +302,22 @@ function rangeMinutes(){
   return d;
 }
 
+// Sync the working-time format switch (h:mm / decimal) with the current `mode`:
+// highlight the active button and show a matching placeholder.
 function reflectMode(){
   $('mHmm').setAttribute('aria-pressed', mode === 'hmm');
   $('mDec').setAttribute('aria-pressed', mode === 'dec');
   $('hours').placeholder = mode === 'hmm' ? '5:36' : ('5' + T().decSep + '6');
 }
+// Highlight the active language button in the DE/FR/EN switch.
 function reflectLang(){
   document.querySelectorAll('[data-lang]').forEach(b =>
     b.setAttribute('aria-pressed', b.dataset.lang === lang));
 }
 
+// Apply the active language to the whole page: set <html lang>, the tab title,
+// and every element tagged with data-i18n / -aria / -title. Also refreshes the
+// two toggle switches (they contain translated labels too).
 function applyI18n(){
   const t = T();
   document.documentElement.lang = lang;
@@ -278,26 +329,34 @@ function applyI18n(){
   reflectLang();
 }
 
+// Switch the working-time format. We re-read the current value in the OLD mode and
+// rewrite it in the NEW mode so the real duration is preserved (5:36 <-> 5,6).
 function setMode(newMode){
   if (newMode === mode) return;
   const min = parseWorkMinutes($('hours').value, mode);
-  if (min !== null) $('hours').value = formatForMode(min, newMode); // convertit, garde la durée
+  if (min !== null) $('hours').value = formatForMode(min, newMode); // convert, keep the duration
   mode = newMode;
   reflectMode();
   save(); compute();
 }
 
+// Switch the UI language. In decimal mode we rewrite the field so its separator
+// matches the new language ("5.6" in EN <-> "5,6" in DE/FR), then re-render.
 function setLang(newLang){
   if (newLang === lang || !I18N[newLang]) return;
   const min = parseWorkMinutes($('hours').value, mode);
   lang = newLang;
-  if (mode === 'dec' && min !== null) $('hours').value = formatForMode(min, 'dec'); // re-sépare le décimal
+  if (mode === 'dec' && min !== null) $('hours').value = formatForMode(min, 'dec'); // re-apply decimal separator
   save(); applyI18n(); compute();
 }
 
+// THE HEART OF THE APP. Recomputes everything from the current field values and
+// updates the display. Cheap and side-effect-light, so it's safe to call often.
 function compute(){
   const t = T();
-  // la plage de pause pilote la box minutes quand elle est complète
+
+  // Break handling: if a full "from → to" range is given, it DRIVES the minutes
+  // box (and locks it). Otherwise the user types the minutes directly.
   const range = rangeMinutes();
   if (range !== null){
     $('brk').value = range;
@@ -305,37 +364,48 @@ function compute(){
     $('pauseHint').textContent = t.pauseRange(fmtDur(range));
   } else {
     $('brk').readOnly = false;
+    // Nudge the user only if they filled one end of the range but not the other.
     $('pauseHint').textContent = ($('pFrom').value || $('pTo').value) ? t.pauseIncomplete : '';
   }
 
-  const arr = $('arrival').value;
-  const work = parseWorkMinutes($('hours').value, mode);
-  const brk = parseInt($('brk').value, 10) || 0;
+  // Read the three inputs. Everything is turned into MINUTES here.
+  const arr = $('arrival').value;                    // "HH:MM" arrival, or ""
+  const work = parseWorkMinutes($('hours').value, mode); // minutes of work, or null
+  const brk = parseInt($('brk').value, 10) || 0;     // break minutes (0 if empty)
 
+  // Live hint under the working-time field ("= 5 h 36 of work" or a format tip).
   $('workHint').textContent = work !== null
     ? t.workOfWork(fmtDur(work))
     : (mode === 'hmm' ? t.workFmtHmm : t.workFmtDec);
 
+  // Can't compute without a valid arrival AND working time → show a dash and stop.
   if (!arr || work === null){
     $('departure').textContent = '–';
     $('remaining').textContent = '';
     $('bar').style.transform = 'scaleX(0)';
     return;
   }
+
+  // Leave time = arrival + work + break, all in minutes since midnight.
   const [ah, am] = arr.split(':').map(Number);
   const arrMin = ah * 60 + am;
   const depTotal = arrMin + work + brk;
-  const depMin = depTotal % 1440;
+  const depMin = depTotal % 1440;                    // wrap around midnight (24 h = 1440 min)
+  // Show "HH:MM", plus a "+1 day" marker if leaving spills into tomorrow.
   $('departure').textContent = `${pad(Math.floor(depMin/60))}:${pad(depMin%60)}` + (depTotal >= 1440 ? t.nextDay : '');
 
+  // Countdown + progress bar, only meaningful during today's shift
+  // (now is past arrival, and we don't leave tomorrow).
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
   if (nowMin >= arrMin && depTotal < 1440){
     const left = depMin - nowMin;
     if (left > 0){
       $('remaining').textContent = t.remainingLeft(fmtDur(left));
+      // Bar fills from 0 (just arrived) to 1 (leave time reached).
       $('bar').style.transform = `scaleX(${Math.min(1, (nowMin - arrMin) / (depMin - arrMin))})`;
     } else {
+      // Time's up.
       $('remaining').textContent = t.remainingDone;
       $('bar').style.transform = 'scaleX(1)';
     }
@@ -345,6 +415,8 @@ function compute(){
   }
 }
 
+// Push a saved/default state object back into the input fields, then recompute.
+// The inverse of save(): save() reads the DOM, apply() writes it.
 function apply(state){
   mode = state.mode || 'hmm';
   reflectMode();
@@ -356,37 +428,43 @@ function apply(state){
   compute();
 }
 
+// ── Event wiring ────────────────────────────────────────────────────────────
+// Any edit to a field: save + recompute.
 ['arrival', 'hours', 'brk', 'pFrom', 'pTo'].forEach(id =>
   $(id).addEventListener('input', () => { save(); compute(); })
 );
+// Format switch (h:mm / decimal) and language switch (DE/FR/EN).
 $('mHmm').addEventListener('click', () => setMode('hmm'));
 $('mDec').addEventListener('click', () => setMode('dec'));
 document.querySelectorAll('[data-lang]').forEach(b =>
   b.addEventListener('click', () => setLang(b.dataset.lang)));
 
+// "Now" button: fill arrival with the current time.
 $('now').addEventListener('click', () => {
   const d = new Date();
   $('arrival').value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   save(); compute();
 });
 
+// "×" button: clear the break range and reset the minutes box to 0.
 $('pClear').addEventListener('click', () => {
   $('pFrom').value = ''; $('pTo').value = '';
   $('brk').value = '0';
   save(); compute();
 });
 
+// "Reset" button: keep language + format + working time, clear arrival and break.
 $('reset').addEventListener('click', () => {
-  // garde la langue + le mode + le temps de travail, remet à zéro arrivée + pause
   apply({ ...DEFAULTS, mode, hours: $('hours').value || DEFAULTS.hours });
   save();
 });
 
-const initial = load();
-lang = detectLang(initial);
-applyI18n();
-apply(initial);
-setInterval(compute, 30000); // rafraîchit « encore X » toutes les 30 s
+// ── Startup ─────────────────────────────────────────────────────────────────
+const initial = load();          // 1. read saved state (or defaults)
+lang = detectLang(initial);      // 2. decide the language
+applyI18n();                     // 3. translate the page
+apply(initial);                  // 4. fill the fields + first compute
+setInterval(compute, 30000);     // 5. refresh the "X left" countdown every 30 s
 </script>
 </body>
 </html>

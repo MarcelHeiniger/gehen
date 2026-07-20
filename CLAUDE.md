@@ -22,3 +22,4 @@ Email du fichier à Marcel (msmtp, `nat@webdev4u.info`) ; il l'a bookmarké dans
 - **Versioning** : bumper le commentaire de version dans `index.html` à chaque changement de comportement. Changer la clé `localStorage` (`gehen-vN`) uniquement quand on veut forcer un nouveau défaut chez Marcel.
 - **localStorage** : la persistance vit côté navigateur de Marcel — ne jamais supposer un état serveur.
 - Pas de dépendance, pas de framework, pas de build : garder le fichier unique et autonome.
+- **Commentaires du code en anglais** (dev language ; repo public partagé à GEWA, doit rester lisible par un dev junior). Les docs projet (`docs/`, `PROJECT.md`) restent en français.
