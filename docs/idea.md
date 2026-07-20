@@ -1,4 +1,4 @@
-# Idée & vision — heure-depart
+# Idée & vision — gehen
 
 ## Problème
 Marcel doit faire un nombre d'heures fixe par jour de travail (défaut 5,36 h). Recalculer mentalement l'heure de départ à chaque arrivée — surtout avec une pause à ajouter — est fastidieux et source d'erreurs.

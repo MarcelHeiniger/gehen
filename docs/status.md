@@ -1,4 +1,4 @@
-# Status — heure-depart
+# Status — gehen
 
 **STATUS : live/production**  <!-- idée → en construction → live/production → maintenance → archivé -->
 **Dernière mise à jour : 2026-07-16** (via « update le projet »)

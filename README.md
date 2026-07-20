@@ -1,4 +1,4 @@
-# heure-depart
+# gehen
 
 Mini-app perso : entrer l'heure d'arrivée + le temps de travail (+ pause) → affiche l'heure de départ. Un seul fichier HTML, aucune dépendance.
 
@@ -18,7 +18,7 @@ docs/               → PROJECT docs (idea, infrastructure, status, todo, DoD, d
 open index.html     # c'est tout — pas d'install, pas de build
 ```
 
-Édition : tout est dans `index.html`. Bumper le commentaire de version (`KEY`/en-tête) si le comportement change ; changer la clé `localStorage` (`heure-depart-vN`) casse volontairement la mémoire pour appliquer un nouveau défaut.
+Édition : tout est dans `index.html`. Bumper le commentaire de version (`KEY`/en-tête) si le comportement change ; changer la clé `localStorage` (`gehen-vN`) casse volontairement la mémoire pour appliquer un nouveau défaut.
 
 ## Déploiement
 

@@ -1,4 +1,4 @@
-# heure-depart — Dossier projet
+# gehen — Dossier projet
 
 > **POINT D'ENTRÉE.** Ce fichier + les liens ci-dessous contiennent **tout** ce qu'il faut
 > pour reprendre ce projet. Un dev externe qui dézippe ce dossier n'a **rien** à chercher

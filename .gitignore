@@ -18,3 +18,7 @@ dist/
 
 # Wrapper macOS jetable (régénérable)
 Heure de départ.app/
+.gstack/
+
+# Wrangler CLI cache (régénérable)
+.wrangler/

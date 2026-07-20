@@ -1,4 +1,4 @@
-# Definition of Done — heure-depart
+# Definition of Done — gehen
 
 > Les critères objectifs qui disent « c'est fini ».
 
