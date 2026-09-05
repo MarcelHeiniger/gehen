@@ -32,7 +32,7 @@ Livré et utilisé. v1.3 : calcul de l'heure de départ, switch h:mm ⇄ décima
 
 ## 5. Ce qui reste à faire (todo)
 Rien de bloquant. Backlog optionnel : vraie app macOS avec icône Dock custom, thème, presets multiples de temps de travail.
-→ Détail : [`docs/todo.md`](docs/todo.md)
+→ Détail : les tâches vivent dans le registre app.agency-atelier.ch (projet gehen)
 
 ## 6. Definition of Done
 L'app calcule correctement l'heure de départ (arrivée + temps de travail décimal ou h:mm + pause), mémorise les saisies, et fonctionne hors-ligne dans un navigateur sans installation.
